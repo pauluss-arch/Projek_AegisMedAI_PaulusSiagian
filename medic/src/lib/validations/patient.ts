@@ -42,6 +42,45 @@ export const patientUpdateSchema = z.object({
   { message: 'Tidak ada perubahan data pasien yang diberikan.' },
 );
 
+export const patientApiPostSchema = createPatientSchema;
+
+export const patientApiPatchSchema = z.object({
+  eGFR: z.number()
+    .min(5, 'eGFR minimal 5 mL/min.')
+    .max(150, 'eGFR maksimal 150 mL/min.')
+    .optional(),
+  hasPenicillinAlg: z.boolean().optional(),
+}).strict().refine(
+  (value) => value.eGFR !== undefined || value.hasPenicillinAlg !== undefined,
+  { message: 'Setidaknya satu field harus diberikan.', path: ['body'] },
+);
+
+export const patientIdParamSchema = z.object({
+  id: z.string().uuid('ID pasien tidak valid.'),
+});
+
+export const diagnosisIdParamSchema = z.object({
+  id: z.string().uuid('ID diagnosis tidak valid.'),
+});
+
+export const patientCollectionQuerySchema = z.object({
+  page: z.coerce.number().int().positive('Page harus berupa bilangan bulat positif.').default(1),
+  limit: z.coerce.number().int()
+    .positive('Limit harus berupa bilangan bulat positif.')
+    .max(50, 'Limit maksimal 50.')
+    .default(20),
+  gender: z.enum(['female', 'male', 'intersex', 'unknown']).optional(),
+  medicalRecordNum: medicalRecordNumSchema.optional(),
+  isRareDisease: z.enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  ageMin: z.coerce.number().int().min(1).max(120).optional(),
+  ageMax: z.coerce.number().int().min(1).max(120).optional(),
+}).refine(
+  (value) => value.ageMin === undefined || value.ageMax === undefined || value.ageMin <= value.ageMax,
+  { message: 'ageMin tidak boleh lebih besar dari ageMax.', path: ['ageMin'] },
+);
+
 export const recordDiagnosisSchema = diagnosisFieldsSchema.extend({
   patientId: z.string().uuid('ID pasien tidak valid.'),
   eGFR: z.number().min(5, 'eGFR minimal 5 mL/min.').max(150, 'eGFR maksimal 150 mL/min.'),
@@ -61,4 +100,7 @@ export const signDiagnosisSchema = z.object({
 });
 
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;
+export type PatientApiPostInput = z.infer<typeof patientApiPostSchema>;
+export type PatientApiPatchInput = z.infer<typeof patientApiPatchSchema>;
+export type PatientCollectionQueryInput = z.infer<typeof patientCollectionQuerySchema>;
 export type PatientUpdateInput = z.infer<typeof patientUpdateSchema>;
