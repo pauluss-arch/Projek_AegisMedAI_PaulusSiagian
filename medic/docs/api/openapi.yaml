@@ -1,0 +1,608 @@
+openapi: 3.1.0
+info:
+  title: AegisMed AI Patient API
+  version: 1.0.0
+  description: API pasien dan diagnosis yang tersedia pada aplikasi AegisMed AI.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Server pengembangan lokal
+security: []
+tags:
+  - name: Patients
+    description: Operasi rekam medis pasien dan diagnosis.
+paths:
+  /patients:
+    get:
+      tags:
+        - Patients
+      summary: Mendapatkan daftar pasien
+      operationId: listPatients
+      description: Mengambil pasien terbaru beserta diagnosisnya, dengan paginasi dan filter opsional. Operasi ini tidak memeriksa sesi.
+      security: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Nomor halaman; default 1.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          description: Jumlah pasien per halaman; default 20 dan maksimum 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: gender
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Gender'
+        - name: medicalRecordNum
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MedicalRecordNum'
+        - name: isRareDisease
+          in: query
+          required: false
+          description: Nilai teks `true` atau `false`; memfilter pasien berdasarkan keberadaan diagnosis dengan nilai tersebut.
+          schema:
+            type: string
+            enum:
+              - 'true'
+              - 'false'
+        - name: ageMin
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 120
+        - name: ageMax
+          in: query
+          required: false
+          description: Jika `ageMin` juga diberikan, nilainya harus sama dengan atau lebih besar dari `ageMin`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 120
+      responses:
+        '200':
+          description: Daftar pasien dan metadata paginasi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientCollectionResponse'
+        '400':
+          description: Parameter query tidak valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Gagal mengambil daftar pasien.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    post:
+      tags:
+        - Patients
+      summary: Membuat pasien beserta diagnosis awal
+      operationId: createPatient
+      description: Membuat pasien dan satu diagnosis dalam satu operasi. Nama disimpan sebagai pseudonim. Memerlukan sesi dengan peran dokter atau admin.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePatientRequest'
+      responses:
+        '201':
+          description: Pasien berhasil dibuat.
+          headers:
+            Location:
+              description: Path rekam medis pasien yang baru dibuat.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientResponse'
+        '400':
+          description: Request body bukan JSON yang valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sesi autentikasi diperlukan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Peran pengguna tidak diizinkan membuat rekam medis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Nomor rekam medis sudah digunakan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: Data pasien atau diagnosis tidak memenuhi validasi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Gagal menyimpan pasien.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /patients/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: UUID pasien.
+        schema:
+          $ref: '#/components/schemas/Uuid'
+    get:
+      tags:
+        - Patients
+      summary: Mendapatkan detail pasien
+      operationId: getPatient
+      description: Mengambil rekam medis beserta diagnosis terbaru. Memerlukan sesi; sesi berperan pasien hanya dapat melihat rekam medis miliknya.
+      security: []
+      responses:
+        '200':
+          description: Detail pasien.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientResponse'
+        '401':
+          description: Sesi autentikasi diperlukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sesi pasien tidak memiliki izin melihat rekam medis ini.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Pasien tidak ditemukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: ID pasien bukan UUID yang valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Gagal mengambil detail pasien.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    patch:
+      tags:
+        - Patients
+      summary: Memperbarui data keselamatan pasien
+      operationId: updatePatient
+      description: Memperbarui satu atau kedua field eGFR dan alergi penisilin. Memerlukan sesi; peran pasien tidak diizinkan.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePatientRequest'
+      responses:
+        '200':
+          description: Pasien berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientResponse'
+        '400':
+          description: Request body bukan JSON yang valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sesi autentikasi diperlukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Peran pasien tidak diizinkan mengubah rekam medis.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Pasien tidak ditemukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: ID pasien atau data perubahan tidak memenuhi validasi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Gagal memperbarui pasien.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      tags:
+        - Patients
+      summary: Menghapus pasien
+      operationId: deletePatient
+      description: Menghapus rekam medis. Memerlukan sesi dengan peran admin.
+      security: []
+      responses:
+        '204':
+          description: Pasien berhasil dihapus; tidak ada body respons.
+        '401':
+          description: Sesi autentikasi diperlukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Hanya admin yang dapat menghapus rekam medis.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Pasien tidak ditemukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Pasien tidak dapat dihapus karena hubungan yang masih dibutuhkan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: ID pasien bukan UUID yang valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Gagal menghapus pasien.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /patients/{id}/diagnoses:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: UUID pasien.
+        schema:
+          $ref: '#/components/schemas/Uuid'
+    get:
+      tags:
+        - Patients
+      summary: Mendapatkan diagnosis pasien
+      operationId: listPatientDiagnoses
+      description: Mengambil diagnosis pasien dari yang terbaru. Memerlukan sesi; sesi berperan pasien hanya dapat melihat diagnosis miliknya.
+      security: []
+      responses:
+        '200':
+          description: Daftar diagnosis dan metadata jumlah data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosisCollectionResponse'
+        '401':
+          description: Sesi autentikasi diperlukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sesi pasien tidak memiliki izin melihat diagnosis ini.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Pasien tidak ditemukan.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: ID pasien bukan UUID yang valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Gagal mengambil diagnosis pasien.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    MedicalRecordNum:
+      type: string
+      pattern: '^RM-\d{4}-\d{4}$'
+    Gender:
+      type: string
+      enum:
+        - female
+        - male
+        - intersex
+        - unknown
+    CreatePatientRequest:
+      type: object
+      required:
+        - medicalRecordNum
+        - name
+        - age
+        - gender
+        - eGFR
+        - hasPenicillinAlg
+        - diseaseName
+        - icdCode
+        - matchPercentage
+        - isRareDisease
+        - symptoms
+        - prescribedDrug
+      properties:
+        medicalRecordNum:
+          $ref: '#/components/schemas/MedicalRecordNum'
+        name:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Nama dipangkas dan dinormalisasi sebelum dibuat pseudonim saat penyimpanan.
+        age:
+          type: integer
+          minimum: 1
+          maximum: 120
+        gender:
+          $ref: '#/components/schemas/Gender'
+        eGFR:
+          type: number
+          minimum: 5
+          maximum: 150
+        hasPenicillinAlg:
+          type: boolean
+        diseaseName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        icdCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+        matchPercentage:
+          type: number
+          minimum: 0
+          maximum: 100
+        isRareDisease:
+          type: boolean
+        symptoms:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        prescribedDrug:
+          type:
+            - string
+            - 'null'
+          maxLength: 200
+    UpdatePatientRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        eGFR:
+          type: number
+          minimum: 5
+          maximum: 150
+        hasPenicillinAlg:
+          type: boolean
+    Patient:
+      type: object
+      required:
+        - id
+        - medicalRecordNum
+        - name
+        - age
+        - gender
+        - eGFR
+        - hasPenicillinAlg
+        - diagnoses
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        medicalRecordNum:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+        eGFR:
+          type: number
+        hasPenicillinAlg:
+          type: boolean
+        diagnoses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Diagnosis'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Diagnosis:
+      type: object
+      required:
+        - id
+        - patientId
+        - diseaseName
+        - icdCode
+        - matchPercentage
+        - isRareDisease
+        - symptomsInput
+        - prescribedDrug
+        - digitalSignature
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        patientId:
+          $ref: '#/components/schemas/Uuid'
+        diseaseName:
+          type: string
+        icdCode:
+          type: string
+        matchPercentage:
+          type: number
+        isRareDisease:
+          type: boolean
+        symptomsInput:
+          type: string
+        prescribedDrug:
+          type:
+            - string
+            - 'null'
+        digitalSignature:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PatientResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/Patient'
+    PatientCollectionResponse:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Patient'
+        meta:
+          type: object
+          required:
+            - page
+            - limit
+            - total
+            - totalPages
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+    DiagnosisCollectionResponse:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Diagnosis'
+        meta:
+          type: object
+          required:
+            - patientId
+            - total
+          properties:
+            patientId:
+              $ref: '#/components/schemas/Uuid'
+            total:
+              type: integer
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - path
+              - message
+            properties:
+              path:
+                type: string
+              message:
+                type: string
