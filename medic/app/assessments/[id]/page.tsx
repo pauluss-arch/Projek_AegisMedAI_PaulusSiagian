@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { ArrowLeft, Clock3 } from 'lucide-react';
 import { getPatientById } from '../../actions/patientActions';
 import { bacaSesi } from '../../../lib/sesi';
@@ -11,6 +12,7 @@ export default async function AssessmentDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   if (!(await bacaSesi())) redirect('/masuk');
   const { id } = await params;
   const patient = await getPatientById(id);

@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { tambahItem, hapusItem, judulSudahAda } from '../../lib/data';
@@ -52,6 +52,7 @@ export async function simpanItem(_statusSebelumnya: StatusForm, formData: FormDa
     };
   }
 
+  revalidateTag('catalog-item', 'max');
   revalidatePath('/catalog');
   redirect('/catalog');
 }
@@ -67,7 +68,10 @@ export async function hapusItemAction(formData: FormData): Promise<void> {
 
   const id = formData.get('id');
   if (typeof id === 'string' && id.trim()) {
-    await hapusItem(id.trim());
+    const deleted = await hapusItem(id.trim());
+    if (deleted) {
+      revalidateTag('catalog-item', 'max');
+    }
     revalidatePath('/catalog');
   }
 }

@@ -10,6 +10,20 @@ export type ProblemDetails = {
   errors?: Array<{ path: string; message: string }>;
 };
 
+export function problem(
+  status: number,
+  title: string,
+  detail: string,
+): NextResponse<ProblemDetails> {
+  return NextResponse.json(
+    { type: 'about:blank', title, status, detail },
+    {
+      status,
+      headers: { 'Content-Type': 'application/problem+json' },
+    },
+  );
+}
+
 export function problemDetails(
   status: 400 | 422,
   title: string,

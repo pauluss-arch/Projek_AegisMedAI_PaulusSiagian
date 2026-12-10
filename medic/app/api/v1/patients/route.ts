@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import db from '../../../../lib/db';
@@ -172,6 +173,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       include: { diagnoses: { orderBy: { createdAt: 'desc' } } },
     });
 
+    revalidateTag('patients', 'max');
     return NextResponse.json({ data: patient }, {
       status: 201,
       headers: {

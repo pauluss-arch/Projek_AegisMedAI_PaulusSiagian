@@ -1,5 +1,6 @@
 // app/api/documents/[id]/route.ts — REST API Handler Detail & Hapus Dokumen
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import db from '../../../../lib/db';
 
 type RouteContext = {
@@ -29,6 +30,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteContext) {
     }
 
     await db.catalogItem.delete({ where: { id } });
+    revalidateTag('catalog-item', 'max');
     return NextResponse.json({ success: true, message: 'Dokumen berhasil dihapus.' }, { status: 200 });
   } catch (error) {
     console.error('[DELETE /api/documents/[id]] Error:', error);

@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
-    "test": "npx tsx --test src/crypto/patientCrypto.test.ts src/utils/symptomMatcher.test.ts src/lib/validations/patient.test.ts src/lib/http/problem-details.test.ts src/crypto/aeadCrypto.test.ts src/security/passwordHash.test.ts src/security/rbac.test.ts",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:unit": "npx tsx --test src/crypto/patientCrypto.test.ts src/utils/symptomMatcher.test.ts src/lib/validations/patient.test.ts src/lib/http/problem-details.test.ts src/crypto/aeadCrypto.test.ts src/security/passwordHash.test.ts src/security/rbac.test.ts",
     "test:security": "npx tsx --test src/security/passwordHash.test.ts src/security/rbac.test.ts",
     "start": "next start -p 3000",
     "db:start": "D:/PostgreSQL/17/bin/pg_ctl.exe -D D:/pg_medic start",
@@ -15,7 +17,8 @@
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:test": "dotenv -e .env.test -- prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -27,6 +30,7 @@
     "prisma": "^7.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -35,10 +39,14 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
+    "dotenv-cli": "^11.1.0",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
     "tsx": "^4.19.2",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "vite": "^8.4.2",
+    "vite-tsconfig-paths": "^6.1.1",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "prisma@7.10.1": true,

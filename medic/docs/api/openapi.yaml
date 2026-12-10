@@ -10,7 +10,39 @@ security: []
 tags:
   - name: Patients
     description: Operasi rekam medis pasien dan diagnosis.
+  - name: Weather
+    description: Operasi untuk mendapatkan informasi cuaca.
 paths:
+  /cuaca:
+    get:
+      tags:
+        - Weather
+      summary: Mendapatkan cuaca saat ini
+      operationId: ambilCuaca
+      description: Mengambil suhu dan waktu cuaca saat ini untuk koordinat default.
+      responses:
+        '200':
+          description: Cuaca saat ini.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - suhuC
+                  - waktu
+                properties:
+                  suhuC:
+                    type: number
+                    example: 31.2
+                  waktu:
+                    type: string
+                    example: '2026-10-16T15:30'
+        '503':
+          description: Layanan cuaca tidak tersedia.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /patients:
     get:
       tags:
