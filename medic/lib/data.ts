@@ -78,13 +78,17 @@ export async function tambahItem(
   };
 }
 
-export async function ambilItem(): Promise<ItemKatalog[]> {
+export async function pastikanItemAwal(): Promise<void> {
   const total = await db.catalogItem.count();
   if (total === 0) {
     for (const item of itemAwal) {
       await db.catalogItem.create({ data: item });
     }
   }
+}
+
+export async function ambilItem(): Promise<ItemKatalog[]> {
+  await pastikanItemAwal();
 
   const items = await db.catalogItem.findMany({
     orderBy: { createdAt: 'desc' },

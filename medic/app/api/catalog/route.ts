@@ -1,5 +1,6 @@
 // app/api/catalog/route.ts — REST API Handler untuk Koleksi Katalog
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import db from '../../../lib/db';
 import { skemaApiItem } from '../../../lib/skema';
 
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    revalidateTag('catalog-item', 'max');
     return NextResponse.json({ success: true, data: item }, { status: 201 });
   } catch (error) {
     console.error('[POST /api/catalog] Error:', error);

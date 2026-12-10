@@ -1,4 +1,4 @@
-import { verifyPassword, isSlowHash } from './passwordHash.js';
+import { verifyPassword, isSlowHash } from './passwordHash';
 
 /**
  * Definisi Peran dan Akun Pengguna Uji RBAC (Role-Based Access Control)

@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import db from '../../../../../lib/db';
@@ -99,6 +100,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       include: { diagnoses: { orderBy: { createdAt: 'desc' } } },
     });
 
+    revalidateTag('patients', 'max');
     return NextResponse.json({ data: patient }, { status: 200 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
@@ -129,6 +131,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext): Prom
       where: { id: parsedParams.data.id },
     });
 
+    revalidateTag('patients', 'max');
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {

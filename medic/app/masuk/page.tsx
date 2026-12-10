@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { bacaSesi } from '../../lib/sesi';
 import { LoginForm } from './login-form';
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function MasukPage() {
+  await connection();
   if (await bacaSesi()) redirect('/catalog');
 
   return (

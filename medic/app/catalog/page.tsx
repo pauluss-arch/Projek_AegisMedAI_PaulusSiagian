@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { ambilItem } from '../../lib/data';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
+import KartuCuaca from '../../components/KartuCuaca';
+import { daftarCatalogItemPublik } from '../../lib/layanan/catalog-item';
+import { pastikanItemAwal } from '../../lib/data';
 import { bacaSesi } from '../../lib/sesi';
 import { ItemForm } from './item-form';
 import { keluar, hapusItemAction } from './actions';
@@ -9,13 +13,16 @@ export const metadata: Metadata = {
   title: 'Catalog | AegisMed AI',
 };
 
-export const dynamic = 'force-dynamic';
-
 export default async function CatalogPage() {
+  await connection();
   const sesi = await bacaSesi();
   if (!sesi) redirect('/masuk');
 
-  const items = await ambilItem();
+  await pastikanItemAwal();
+  const { items, diambilPada } = await daftarCatalogItemPublik();
+  const waktuDiambil = new Date(diambilPada).toLocaleTimeString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+  });
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
@@ -40,8 +47,20 @@ export default async function CatalogPage() {
       <section aria-labelledby="daftar-item" className="space-y-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="daftar-item" className="text-xl font-semibold text-white">Catalog items</h2>
-          <span className="text-sm text-slate-400">{items.length} items (PostgreSQL)</span>
+          <div className="text-right text-sm text-slate-400">
+            <span>{items.length} items (PostgreSQL)</span>
+            <p>Data diambil pukul {waktuDiambil} WIB</p>
+          </div>
         </div>
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-slate-400">
+              Memuat suhu kampus…
+            </p>
+          }
+        >
+          <KartuCuaca />
+        </Suspense>
         {items.length ? (
           <ul className="grid gap-4 sm:grid-cols-2">
             {items.map((item) => (

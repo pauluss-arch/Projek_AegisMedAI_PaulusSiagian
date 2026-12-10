@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Suspense } from 'react';
 import '../src/index.css';
 import { NavLink } from '../src/components/NavLink';
 
@@ -21,7 +23,19 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <header className="border-b border-slate-800 bg-[#050819]">
           <nav aria-label="Main navigation" className="mx-auto flex max-w-7xl gap-2 px-4 py-3 sm:px-6">
             {navigationLinks.map(({ href, label }) => (
-              <NavLink key={href} href={href} label={label} />
+              <Suspense
+                key={href}
+                fallback={(
+                  <Link
+                    href={href}
+                    className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+                  >
+                    {label}
+                  </Link>
+                )}
+              >
+                <NavLink href={href} label={label} />
+              </Suspense>
             ))}
           </nav>
         </header>
