@@ -82,6 +82,7 @@
 * **Styling & UI:** Tailwind CSS (Dark Mode Aesthetic / Medical Cyberpunk)
 * **Aksesibilitas (a11y):** HTML5 Semantik, atribut ARIA (`aria-invalid`), label eksplisit `htmlFor`, dan kontras warna WCAG 2.1 AA.
 * **Kriptografi:** Web Crypto API / Node `crypto` (SHA-256, AES-256-GCM).
+* **Autentikasi & Otorisasi:** Better Auth `better-auth@1.7.30` (diverifikasi dengan `npm ls better-auth`, Modul 10).
 
 ---
 
