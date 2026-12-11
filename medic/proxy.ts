@@ -1,16 +1,15 @@
+import { getSessionCookie } from 'better-auth/cookies';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const NAMA_COOKIE_SESI = 'aegismed_session';
-
 export function proxy(request: NextRequest) {
-  if (request.cookies.has(NAMA_COOKIE_SESI)) {
-    return NextResponse.next();
+  const sessionCookie = getSessionCookie(request);
+  if (!sessionCookie) {
+    return NextResponse.redirect(new URL('/masuk', request.url));
   }
 
-  const tujuanMasuk = new URL('/masuk', request.url);
-  return NextResponse.redirect(tujuanMasuk);
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/((?!api|masuk|_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/dasbor/:path*', '/admin/:path*'],
 };
