@@ -1,5 +1,5 @@
-import type { Dispatch, SetStateAction } from 'react';
-import { AlertTriangle, CheckCircle2, Pill } from 'lucide-react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
+import { AlertTriangle, CheckCircle2, Loader2, Pill, ShieldAlert } from 'lucide-react';
 import type { AllergyKey, Disease, PatientState } from '../types';
 import { Card } from '../components/UI/Card';
 import { Badge } from '../components/UI/Badge';
@@ -19,7 +19,62 @@ const allergyOptions: Array<{ key: AllergyKey; label: string }> = [
   { key: 'macrolide', label: 'Macrolide' },
 ];
 
+type FdaLookupState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | {
+      status: 'success';
+      data: {
+        namaGenerik: string;
+        namaMerek: string | null;
+        peringatan: string;
+        kontraindikasi: string | null;
+      };
+    }
+  | { status: 'error'; message: string };
+
+function normalizeDrugQuery(name: string): string {
+  return name.split(/[\s/(,+]/)[0]?.replace(/[^a-zA-Z0-9-]/g, '') || name;
+}
+
 export function AntibioticChecker({ disease, patient, onPatientChange, onSaveSafetyContext, isSavingSafety }: Props) {
+  const [fdaLookups, setFdaLookups] = useState<Record<string, FdaLookupState>>({});
+
+  async function handleCheckFdaLabel(therapyId: string, therapyName: string) {
+    setFdaLookups((prev) => ({ ...prev, [therapyId]: { status: 'loading' } }));
+    try {
+      const query = encodeURIComponent(normalizeDrugQuery(therapyName));
+      const response = await fetch(`/api/v1/obat?nama=${query}`);
+      const payload = await response.json();
+
+      if (!response.ok) {
+        setFdaLookups((prev) => ({
+          ...prev,
+          [therapyId]: {
+            status: 'error',
+            message:
+              typeof payload?.detail === 'string'
+                ? payload.detail
+                : 'Gagal mengambil referensi OpenFDA.',
+          },
+        }));
+        return;
+      }
+
+      setFdaLookups((prev) => ({
+        ...prev,
+        [therapyId]: { status: 'success', data: payload },
+      }));
+    } catch {
+      setFdaLookups((prev) => ({
+        ...prev,
+        [therapyId]: {
+          status: 'error',
+          message: 'Tidak dapat terhubung ke layanan OpenFDA. Coba lagi nanti.',
+        },
+      }));
+    }
+  }
   return (
     <section className="mx-auto max-w-4xl space-y-5">
       <Card title="Antibiotic safety review" subtitle={disease ? `${disease.name} · individualized context` : 'Set patient factors or select a differential diagnosis to review therapy notes.'}>
@@ -54,6 +109,45 @@ export function AntibioticChecker({ disease, patient, onPatientChange, onSaveSaf
                 <p className="mt-2 text-[10px] text-slate-500">Dose guidance: {therapy.dosage} {therapy.baseDose}</p>
                 {renalNote && <p className="mt-2 text-[10px] leading-5 text-amber-200">Renal review required (eGFR below {renalNote.below}): {renalNote.guidance}</p>}
                 {conflicts.length ? <p role="alert" className="mt-2 text-xs text-rose-200">Reported allergy class conflict: {conflicts.join(', ')}. This flag is not a complete allergy or cross-reactivity assessment.</p> : <p className="mt-2 flex items-center gap-1 text-[10px] text-emerald-300"><CheckCircle2 size={12} /> No selected allergy-class conflict detected (not a safety clearance).</p>}
+                <div className="mt-3 border-t border-slate-800/80 pt-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-8 px-3 text-xs"
+                    onClick={() => handleCheckFdaLabel(therapy.id, therapy.name)}
+                    disabled={fdaLookups[therapy.id]?.status === 'loading'}
+                  >
+                    {fdaLookups[therapy.id]?.status === 'loading' ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        Checking OpenFDA…
+                      </>
+                    ) : (
+                      <>
+                        <ShieldAlert className="mr-1.5 h-3.5 w-3.5 text-cyan-300" />
+                        Check OpenFDA Safety Label
+                      </>
+                    )}
+                  </Button>
+                  {fdaLookups[therapy.id]?.status === 'error' && (
+                    <p role="status" className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+                      {(fdaLookups[therapy.id] as Extract<FdaLookupState, { status: 'error' }>).message}
+                    </p>
+                  )}
+                  {fdaLookups[therapy.id]?.status === 'success' && (
+                    <div className="mt-2 rounded-lg border border-cyan-500/30 bg-cyan-500/5 px-3 py-2 text-xs text-slate-300">
+                      <p className="font-semibold text-cyan-200">
+                        OpenFDA Label: {(fdaLookups[therapy.id] as Extract<FdaLookupState, { status: 'success' }>).data.namaGenerik}
+                        {(fdaLookups[therapy.id] as Extract<FdaLookupState, { status: 'success' }>).data.namaMerek
+                          ? ` (${(fdaLookups[therapy.id] as Extract<FdaLookupState, { status: 'success' }>).data.namaMerek})`
+                          : ''}
+                      </p>
+                      <p className="mt-1 leading-5">
+                        {(fdaLookups[therapy.id] as Extract<FdaLookupState, { status: 'success' }>).data.peringatan}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </article>;
             })}</div>}
       </Card>

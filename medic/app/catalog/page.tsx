@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import KartuCuaca from '../../components/KartuCuaca';
+import KartuKeamananObat from '../../components/KartuKeamananObat';
 import { daftarCatalogItemPublik } from '../../lib/layanan/catalog-item';
 import { pastikanItemAwal } from '../../lib/data';
 import { bacaSesi } from '../../lib/sesi';
@@ -55,11 +55,11 @@ export default async function CatalogPage() {
         <Suspense
           fallback={
             <p role="status" className="text-sm text-slate-400">
-              Memuat suhu kampus…
+              Memuat referensi keamanan obat dari OpenFDA…
             </p>
           }
         >
-          <KartuCuaca />
+          <KartuKeamananObat />
         </Suspense>
         {items.length ? (
           <ul className="grid gap-4 sm:grid-cols-2">

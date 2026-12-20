@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: AegisMed AI API
   version: 0.3.0
-  description: RESTful API untuk manajemen pasien, diagnosis, katalog klinis, cuaca, dan administrasi pengguna pada AegisMed AI.
+  description: RESTful API untuk manajemen pasien, diagnosis, katalog klinis, referensi keamanan obat (OpenFDA), dan administrasi pengguna pada AegisMed AI.
 servers:
   - url: http://localhost:3000/api/v1
     description: Server pengembangan lokal
@@ -10,39 +10,80 @@ security: []
 tags:
   - name: Patients
     description: Operasi rekam medis pasien dan diagnosis.
-  - name: Weather
-    description: Operasi untuk mendapatkan informasi cuaca.
+  - name: DrugSafety
+    description: Operasi untuk mengambil informasi keamanan obat dari OpenFDA Drug Label API.
   - name: Items
     description: Operasi pencarian publik dan pengelolaan item katalog berbasis kepemilikan.
   - name: Users
     description: Operasi daftar pengguna khusus peran ADMIN.
 paths:
-  /cuaca:
+  /obat:
     get:
       tags:
-        - Weather
-      summary: Mendapatkan cuaca saat ini
-      operationId: ambilCuaca
-      description: Mengambil suhu dan waktu cuaca saat ini untuk koordinat default.
+        - DrugSafety
+      summary: Mendapatkan informasi keamanan obat dari OpenFDA
+      operationId: ambilInfoObat
+      description: Mengambil ringkasan peringatan keamanan dan kontraindikasi obat dari OpenFDA Drug Label API berdasarkan nama generik obat.
+      parameters:
+        - name: nama
+          in: query
+          required: false
+          description: Nama generik obat (2–60 karakter alfanumerik/spasi/tanda hubung); default `amoxicillin`.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 60
+            default: amoxicillin
       responses:
         '200':
-          description: Cuaca saat ini.
+          description: Informasi keamanan label obat dari OpenFDA.
+          headers:
+            Cache-Control:
+              description: Kebijakan anti-cache (`no-store`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 type: object
                 required:
-                  - suhuC
-                  - waktu
+                  - namaGenerik
+                  - namaMerek
+                  - peringatan
+                  - kontraindikasi
+                  - diperbaruiPada
+                  - sumber
                 properties:
-                  suhuC:
-                    type: number
-                    example: 31.2
-                  waktu:
+                  namaGenerik:
                     type: string
-                    example: '2026-10-16T15:30'
+                    example: AMOXICILLIN
+                  namaMerek:
+                    type: string
+                    nullable: true
+                    example: AMOXIL
+                  peringatan:
+                    type: string
+                    example: Serious and occasionally fatal hypersensitivity reactions have been reported.
+                  kontraindikasi:
+                    type: string
+                    nullable: true
+                    example: History of serious hypersensitivity reaction to penicillins.
+                  diperbaruiPada:
+                    type: string
+                    nullable: true
+                    example: '20250115'
+                  sumber:
+                    type: string
+                    enum:
+                      - OpenFDA
+        '422':
+          description: Parameter nama obat tidak valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Layanan cuaca tidak tersedia.
+          description: Layanan OpenFDA tidak tersedia atau data obat tidak ditemukan.
           content:
             application/problem+json:
               schema:

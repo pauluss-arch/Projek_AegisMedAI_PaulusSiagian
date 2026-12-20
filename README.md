@@ -267,8 +267,8 @@ npx prisma migrate resolve --applied 20261107164000_baseline_catalog
 ## Milestone 3 (v0.3) — RESTful API, Integrasi Layanan, Autentikasi & Keamanan
 
 ### Perkembangan Fitur & Arsitektur
-- **RESTful API & Standar RFC 9457:** Seluruh endpoint di `app/api/v1/` (`patients`, `patients/[id]`, `patients/[id]/diagnoses`, `cuaca`, `items`, `items/[id]`, `pengguna`) menggunakan format kesalahan standar `application/problem+json` melalui `src/lib/http/problem-details.ts`, dengan dokumentasi lengkap di [`medic/docs/api/openapi.yaml`](medic/docs/api/openapi.yaml).
-- **Integrasi Layanan Eksternal:** Endpoint `GET /api/v1/cuaca` dan komponen `components/KartuCuaca.tsx` mengintegrasikan **Open-Meteo Weather Forecast API** (`lib/eksternal/cuaca.ts`) lengkap dengan *loading state* (`loading.tsx` / `Suspense`), penanganan kegagalan (`503 Service Unavailable`), dan pesan status yang informatif.
+- **RESTful API & Standar RFC 9457:** Seluruh endpoint di `app/api/v1/` (`patients`, `patients/[id]`, `patients/[id]/diagnoses`, `obat`, `items`, `items/[id]`, `pengguna`) menggunakan format kesalahan standar `application/problem+json` melalui `src/lib/http/problem-details.ts`, dengan dokumentasi lengkap di [`medic/docs/api/openapi.yaml`](medic/docs/api/openapi.yaml).
+- **Integrasi Layanan Eksternal:** Endpoint `GET /api/v1/obat`, komponen `components/KartuKeamananObat.tsx`, dan fitur `src/features/AntibioticChecker.tsx` mengintegrasikan **OpenFDA Drug Label API** (`lib/eksternal/obat.ts`) lengkap dengan *loading state* (`Suspense` / tombol status), penanganan kegagalan (`503 Service Unavailable`), dan pesan status yang informatif.
 - **Autentikasi & Sesi (`better-auth@1.7.30`):** Autentikasi email/kata sandi (`scrypt`) dan sesi PostgreSQL (`httpOnly` cookie `better-auth.session_token`) dikonfigurasi di `medic/lib/auth.ts` dan diekspos lewat `medic/app/api/auth/[...all]/route.ts`, serta halaman `/masuk`, `/daftar`, dan `/dasbor`.
 - **Otorisasi Berlapis & Anti-IDOR:**
   - `medic/lib/otorisasi.ts`: matriks akses *deny-by-default* untuk peran `PENGGUNA` dan `ADMIN`, serta `cakupanItem(p)` berbasis `pemilikId`.
@@ -282,7 +282,8 @@ Salin [`medic/.env.example`](medic/.env.example) ke `medic/.env` dan isi variabe
 - `DATABASE_URL`: string koneksi PostgreSQL lokal/uji.
 - `BETTER_AUTH_SECRET`: secret acak minimal 32 byte (`openssl rand -base64 32`).
 - `BETTER_AUTH_URL`: URL aplikasi lokal (`http://localhost:3000`).
-- `CUACA_API_URL`: endpoint Open-Meteo (`https://api.open-meteo.com/v1/forecast` pada `.env.local`).
+- `OPENFDA_API_URL`: endpoint OpenFDA Drug Label API (`https://api.fda.gov/drug/label.json`).
+- `OPENFDA_API_KEY`: opsional (kosongkan untuk kuota publik tanpa key).
 
 ### Menjalankan & Menguji (v0.3)
 Dari direktori `medic`:
