@@ -1,0 +1,9 @@
+﻿HTTP/1.1 404 Not Found
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+content-type: application/problem+json
+Date: Tue, 15 Dec 2026 09:07:43 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"type":"about:blank","title":"Not Found","status":404,"detail":"Item tidak ditemukan."}

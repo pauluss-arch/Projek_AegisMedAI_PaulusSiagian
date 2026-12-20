@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { catatKejadian } from '../../../../../lib/audit';
 import { ambilSesi } from '../../../../../lib/dal';
 import db from '../../../../../lib/db';
 import { hapusItemMilik } from '../../../../../lib/layanan/item';
 import { cakupanItem } from '../../../../../lib/otorisasi';
-import { malformedJsonProblem, problem, validationProblem } from '../../../../../src/lib/http/problem-details';
+import { malformedJsonProblem, problem, problemDetails, validationProblem } from '../../../../../src/lib/http/problem-details';
 
 const SkemaId = z
   .string()
@@ -14,7 +15,7 @@ const SkemaId = z
   .regex(/^[a-z0-9_-]+$/i);
 
 const SkemaPatchItem = z
-  .object({
+  .strictObject({
     judul: z.string().trim().min(3).max(100).optional(),
     deskripsi: z.string().trim().min(10).max(1000).optional(),
     kategori: z.string().trim().min(1).max(50).optional(),
@@ -67,9 +68,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 
   const { id: rawId } = await context.params;
-  const id = validasiId(rawId);
-  if (!id) {
-    return problem(400, 'Bad Request', 'Parameter id item tidak valid.');
+  const idParsed = SkemaId.safeParse(rawId);
+  if (!idParsed.success) {
+    return problemDetails(422, 'Validation Error', 'Parameter id item tidak valid.', {
+      instance: request.nextUrl.pathname,
+    });
   }
 
   let body: unknown;
@@ -84,22 +87,29 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return validationProblem(parsed.error, 'Data pembaruan item tidak valid.', request.nextUrl.pathname);
   }
 
+  const cakupan = p.peran === 'ADMIN' ? {} : { pemilikId: p.id };
+
   const hasil = await db.catalogItem.updateMany({
     where: {
-      id,
-      ...cakupanItem(p),
+      id: idParsed.data,
+      ...cakupan,
     },
     data: parsed.data,
   });
 
   if (hasil.count === 0) {
+    catatKejadian('akses_ditolak', {
+      userId: p.id,
+      itemId: idParsed.data,
+      rute: 'PATCH /api/v1/items/[id]',
+    });
     return problem(404, 'Not Found', 'Item tidak ditemukan.');
   }
 
   const item = await db.catalogItem.findFirst({
     where: {
-      id,
-      ...cakupanItem(p),
+      id: idParsed.data,
+      ...cakupan,
     },
   });
 
