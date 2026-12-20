@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import db from '../../lib/db';
 import { bacaSesi } from '../../lib/sesi';
+import { signDiagnosisPayload } from '../../src/crypto/diagnosisSignature';
 import type { PersistedPatient } from '../../src/types';
 import {
   createPatientSchema,
@@ -333,7 +334,6 @@ export async function signDiagnosisAction(input: unknown): Promise<SignDiagnosis
 
   const { diagnosisId, ...diagnosisInput } = parsed.data;
   const signedAt = new Date();
-  const secret = requireSecret();
   try {
     const diagnosis = await db.$transaction(async (transaction) => {
       const existing = await transaction.diagnosisRecord.findUnique({
@@ -342,17 +342,19 @@ export async function signDiagnosisAction(input: unknown): Promise<SignDiagnosis
       });
       if (!existing) return null;
 
-      const payload = JSON.stringify({
-        version: 1,
-        diagnosisId: existing.id,
-        patientId: existing.patientId,
-        recordedAt: existing.createdAt.toISOString(),
-        signedAt: signedAt.toISOString(),
-        ...diagnosisInput,
-      });
-      const signature = `demo-hmac-sha256:v1:${signedAt.toISOString()}:${createHmac('sha256', secret)
-        .update(`aegismed-demo-prescription:v1\0${payload}`)
-        .digest('hex')}`;
+      const { signature } = signDiagnosisPayload(
+        {
+          diagnosisId: existing.id,
+          patientId: existing.patientId,
+          recordedAt: existing.createdAt.toISOString(),
+          diseaseName: diagnosisInput.diseaseName,
+          icdCode: diagnosisInput.icdCode,
+          matchPercentage: diagnosisInput.matchPercentage,
+          isRareDisease: diagnosisInput.isRareDisease,
+          prescribedDrug: diagnosisInput.prescribedDrug ?? null,
+        },
+        { signedAt },
+      );
       const updated = await transaction.diagnosisRecord.update({
         where: { id: diagnosisId },
         data: { ...diagnosisInput, digitalSignature: signature },

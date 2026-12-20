@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { ArrowLeft, Clock3 } from 'lucide-react';
 import { getPatientById } from '../../actions/patientActions';
 import { bacaSesi } from '../../../lib/sesi';
+import { verifyDiagnosisSignature } from '../../../src/crypto/diagnosisSignature';
 import { Badge } from '../../../src/components/UI/Badge';
 import { Card } from '../../../src/components/UI/Card';
 
@@ -43,7 +44,31 @@ export default async function AssessmentDetailPage({
         <Card title="Recorded findings" subtitle="Educational decision-support signals; not a diagnosis or substitute for clinical judgment">
           {patient.diagnoses.length ? (
             <ul className="space-y-3">
-              {patient.diagnoses.map((diagnosis) => (
+              {patient.diagnoses.map((diagnosis) => {
+                const verification = verifyDiagnosisSignature(
+                  {
+                    diagnosisId: diagnosis.id,
+                    patientId: patient.id,
+                    recordedAt: diagnosis.createdAt,
+                    diseaseName: diagnosis.diseaseName,
+                    icdCode: diagnosis.icdCode,
+                    matchPercentage: diagnosis.matchPercentage,
+                    isRareDisease: diagnosis.isRareDisease,
+                    prescribedDrug: diagnosis.prescribedDrug,
+                  },
+                  diagnosis.digitalSignature,
+                );
+                const sigLabel = verification.valid
+                  ? `Verified Ed25519 (${verification.keyId})`
+                  : verification.status === 'NOT_SIGNED'
+                    ? 'Not signed'
+                    : verification.status === 'LEGACY_DEMO_SIGNATURE'
+                      ? 'Legacy demo marker'
+                      : verification.status === 'KEY_REVOKED'
+                        ? `Revoked key (${verification.keyId})`
+                        : 'Signature invalid / unverified';
+
+                return (
                 <li key={diagnosis.id} className="rounded-lg bg-[#0b0f19] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -55,10 +80,11 @@ export default async function AssessmentDetailPage({
                   <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
                     <div><dt className="text-slate-500">Recorded</dt><dd className="mt-1 text-slate-300">{new Date(diagnosis.createdAt).toLocaleString()}</dd></div>
                     <div><dt className="text-slate-500">Selected therapy</dt><dd className="mt-1 text-slate-300">{diagnosis.prescribedDrug ?? 'None recorded'}</dd></div>
-                    <div><dt className="text-slate-500">Signature</dt><dd className="mt-1"><Badge variant={diagnosis.digitalSignature ? 'green' : 'amber'}>{diagnosis.digitalSignature ? 'Demo integrity marker' : 'Not signed'}</Badge></dd></div>
+                    <div><dt className="text-slate-500">Signature</dt><dd className="mt-1"><Badge variant={verification.valid ? 'green' : 'amber'}>{sigLabel}</Badge></dd></div>
                   </dl>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : <p className="text-sm text-slate-400">No findings were recorded for this assessment.</p>}
         </Card>
