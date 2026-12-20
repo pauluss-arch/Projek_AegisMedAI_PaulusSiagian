@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { PeranPengguna } from '../security/rbacUsers';
 import {
   NAMA_COOKIE_SESI,
@@ -8,13 +8,26 @@ import {
   bacaToken,
   type DataSesi,
 } from '../security/sessionToken';
+import { auth } from './auth';
+import { ambilSesi } from './dal';
 
 export { NAMA_COOKIE_SESI, DURASI_SESI_DETIK, buatToken, bacaToken, type DataSesi };
 
 export async function bacaSesi(): Promise<DataSesi | null> {
   const token = (await cookies()).get(NAMA_COOKIE_SESI)?.value;
-  if (!token) return null;
-  return bacaToken(token);
+  if (token) {
+    const dataToken = bacaToken(token);
+    if (dataToken) return dataToken;
+  }
+
+  const sesiAuth = await ambilSesi();
+  if (!sesiAuth) return null;
+
+  return {
+    namaPengguna: sesiAuth.nama,
+    peran: sesiAuth.peran === 'ADMIN' ? 'admin' : 'dokter',
+    kedaluwarsa: Math.floor(Date.now() / 1000) + DURASI_SESI_DETIK,
+  };
 }
 
 export async function pastikanPeran(peranDiizinkan: PeranPengguna[]): Promise<DataSesi> {
@@ -41,4 +54,5 @@ export async function buatSesi(namaPengguna: string, peran: PeranPengguna = 'dok
 
 export async function hapusSesi(): Promise<void> {
   (await cookies()).delete(NAMA_COOKIE_SESI);
+  await auth.api.signOut({ headers: await headers() }).catch(() => {});
 }

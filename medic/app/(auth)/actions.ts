@@ -49,7 +49,7 @@ export async function daftar(_prevState: StateAuth, formData: FormData): Promise
     throw err;
   }
 
-  redirect('/dasbor');
+  redirect('/');
 }
 
 export async function masuk(_prevState: StateAuth, formData: FormData): Promise<StateAuth> {
@@ -74,7 +74,7 @@ export async function masuk(_prevState: StateAuth, formData: FormData): Promise<
     throw err;
   }
 
-  redirect('/dasbor');
+  redirect('/');
 }
 
 export async function keluar(): Promise<void> {
