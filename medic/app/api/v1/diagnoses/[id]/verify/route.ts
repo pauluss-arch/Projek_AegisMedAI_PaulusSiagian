@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { catatKejadian } from '../../../../../../lib/audit';
 import db from '../../../../../../lib/db';
 import { bacaSesi } from '../../../../../../lib/sesi';
 import { verifyDiagnosisSignature } from '../../../../../../src/crypto/diagnosisSignature';
@@ -44,6 +45,13 @@ export async function GET(
   }
 
   if (session.peran === 'pasien' && session.pasienId !== record.patientId) {
+    catatKejadian('authz.idor.denied', {
+      severity: 'MEDIUM',
+      userId: session.namaPengguna,
+      route: request.nextUrl.pathname,
+      outcome: 'denied',
+      targetPatientId: record.patientId,
+    });
     return problem(403, 'Forbidden', 'Anda tidak memiliki izin mengakses verifikasi diagnosis pasien lain.');
   }
 
@@ -60,6 +68,17 @@ export async function GET(
     },
     record.digitalSignature,
   );
+
+  if (!verification.valid) {
+    catatKejadian('crypto.signature.tamper_detected', {
+      severity: 'CRITICAL',
+      userId: session.namaPengguna,
+      route: request.nextUrl.pathname,
+      outcome: 'detected',
+      diagnosisId: record.id,
+      reason: verification.status,
+    });
+  }
 
   return NextResponse.json(
     {

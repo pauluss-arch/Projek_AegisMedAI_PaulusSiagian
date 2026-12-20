@@ -130,8 +130,16 @@ if command -v ufw >/dev/null 2>&1; then
     echo "[+] UFW aktif: Port DB internal (5432) dan port dev (3000) ditolak dari luar."
 fi
 
-# 6. Pemasangan & Pengaktifan Auditd (Mitigasi T10 - Anti-Repudiation)
+# 6. Pemasangan & Pengaktifan Auditd + Sinkronisasi Waktu NTP (Bagian B & T10)
+if command -v timedatectl >/dev/null 2>&1; then
+    timedatectl set-timezone UTC || true
+    timedatectl set-ntp true || true
+    echo "[+] Sinkronisasi waktu NTP (UTC) diaktifkan untuk korelasi log terpusat."
+fi
+
 if command -v systemctl >/dev/null 2>&1; then
+    systemctl enable chrony || systemctl enable systemd-timesyncd || true
+    systemctl start chrony || systemctl start systemd-timesyncd || true
     systemctl enable auditd || true
     systemctl start auditd || true
 fi

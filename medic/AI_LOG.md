@@ -4,6 +4,27 @@ Dokumen ini mencatat penggunaan alat AI generatif dalam pengembangan proyek **Ae
 
 ---
 
+## Pembaruan: Milestone `sec-0.3` — Kontrol Jaringan & Data (Bagian A) + Security Logging & Incident Response (Bagian B)
+- **Tanggal:** 20 Desember 2026
+- **Alat AI:** Antigravity (Gemini)
+- **Tujuan:**
+  1. **Bagian A:** Memperkeras segmentasi jaringan Docker (`aegismed-edge` & `aegismed-internal`), menambahkan Reverse Proxy Nginx dengan TLS 1.2/1.3 only (tanpa protokol usang), membuat skrip backup terenkripsi AES-256-GCM + uji pemulihan dengan waktu tercatat, serta menyusun analisis risiko sebelum–sesudah (R01–R05) di `docs/bagian-a-jaringan-data.md`.
+  2. **Bagian B:** Membangun engine log terpusat JSONL (`src/security/securityMonitor.ts`, `lib/audit.ts`, `GET /api/v1/security/alerts`) dengan timestamp UTC tersinkron, 5 aturan deteksi (`RULE-01` s.d. `RULE-05`), penyetelan aturan untuk menekan *false positive*, skrip demo repeatable (`npm run demo:sec`), serta Playbook & Simulasi Incident Response di `docs/bagian-b-incident-response.md`.
+- **Bagian yang Dipakai atau Diubah:**
+  - `docker-compose.yml`, `security/nginx/nginx.conf`, `security/hardening-vm.sh`, `app/api/health/route.ts`
+  - `security/backup-restore.ps1`, `security/backup-restore.sh`
+  - `src/security/securityMonitor.ts`, `lib/audit.ts`, `app/api/v1/security/alerts/route.ts`
+  - `app/(auth)/actions.ts`, `app/api/v1/items/route.ts`, `app/api/v1/diagnoses/[id]/verify/route.ts`
+  - `security/demo-sec-0.3.ts`, `tests/security/detection-and-tuning.test.ts`
+  - `docs/bagian-a-jaringan-data.md`, `docs/bagian-b-incident-response.md`, `package.json`, `.gitignore`
+- **Cara Memeriksanya:**
+  - `npx vitest run` (11 file uji, 61 skenario lulus) & `npm run test:unit` (25 uji lulus).
+  - `npx tsc --noEmit` dan `npx next build --webpack`.
+  - `powershell -ExecutionPolicy Bypass -File .\security\backup-restore.ps1` (uji pemulihan DB nyata dengan waktu tercatat).
+  - `npm run demo:sec` (memicu ulang skenario deteksi serangan & memeriksa `logs/security-events.jsonl` dan `logs/security-alerts.jsonl`).
+
+---
+
 ## Pembaruan: Tugas 3 — Integrasi Kunci Publik (Bagian A) & Pengelolaan Kunci + Brankas Ekspor Klinis (Bagian B)
 - **Tanggal:** 20 Desember 2026
 - **Alat AI:** Antigravity (Gemini)

@@ -1,0 +1,24 @@
+# =============================================================================
+# Konfigurasi Gitleaks — AegisMed AI (sec-0.3)
+#
+# Seluruh 29 temuan historis berasal dari kunci uji sintetis (dummy 64-hex)
+# di berkas unit test kriptografi, bukan secret produksi atau data nyata.
+# =============================================================================
+
+title = "AegisMed AI Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Izinkan hanya kunci uji sintetis pada berkas unit test kriptografi"
+paths = [
+  '''medic/tests/crypto/key-lifecycle-vault\.test\.ts''',
+  '''medic/tests/crypto/diagnosis-signature\.test\.ts''',
+  '''medic/src/crypto/patientCrypto\.test\.ts''',
+  '''medic/src/crypto/aeadCrypto\.test\.ts''',
+  '''tests/crypto/key-lifecycle-vault\.test\.ts''',
+  '''tests/crypto/diagnosis-signature\.test\.ts''',
+  '''src/crypto/patientCrypto\.test\.ts''',
+  '''src/crypto/aeadCrypto\.test\.ts''',
+]
