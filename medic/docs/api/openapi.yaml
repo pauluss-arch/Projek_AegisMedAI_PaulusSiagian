@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: AegisMed AI Patient API
-  version: 1.0.0
-  description: API pasien dan diagnosis yang tersedia pada aplikasi AegisMed AI.
+  title: AegisMed AI API
+  version: 0.3.0
+  description: RESTful API untuk manajemen pasien, diagnosis, katalog klinis, cuaca, dan administrasi pengguna pada AegisMed AI.
 servers:
   - url: http://localhost:3000/api/v1
     description: Server pengembangan lokal
@@ -12,6 +12,10 @@ tags:
     description: Operasi rekam medis pasien dan diagnosis.
   - name: Weather
     description: Operasi untuk mendapatkan informasi cuaca.
+  - name: Items
+    description: Operasi pencarian publik dan pengelolaan item katalog berbasis kepemilikan.
+  - name: Users
+    description: Operasi daftar pengguna khusus peran ADMIN.
 paths:
   /cuaca:
     get:
@@ -389,7 +393,199 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /items:
+    get:
+      tags:
+        - Items
+      summary: Mencari item katalog aktif
+      operationId: searchPublicItems
+      description: Mengembalikan maksimal 50 item katalog dengan status aktif bernilai true yang cocok dengan kata kunci pencarian.
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Kata kunci pencarian judul (maksimal 50 karakter).
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        '200':
+          description: Daftar item aktif yang cocok.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CatalogItemPublic'
+        '422':
+          description: Parameter q tidak valid (melebihi 50 karakter).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-zA-Z0-9_-]+$'
+    get:
+      tags:
+        - Items
+      summary: Mengambil detail item dalam cakupan kepemilikan
+      operationId: getOwnedItem
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Detail item.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CatalogItemPublic'
+        '400':
+          description: Parameter id tidak valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Tidak terautentikasi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Item tidak ditemukan atau bukan milik pengguna.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    patch:
+      tags:
+        - Items
+      summary: Memperbarui item dalam cakupan kepemilikan
+      operationId: updateOwnedItem
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchCatalogItemRequest'
+      responses:
+        '200':
+          description: Item berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CatalogItemPublic'
+        '400':
+          description: Body JSON rusak.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Tidak terautentikasi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Item tidak ditemukan atau bukan milik pengguna.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          description: Parameter id atau payload gagal validasi strictObject.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      tags:
+        - Items
+      summary: Menghapus item dalam cakupan kepemilikan
+      operationId: deleteOwnedItem
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Item berhasil dihapus.
+        '400':
+          description: Parameter id tidak valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Tidak terautentikasi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Item tidak ditemukan atau bukan milik pengguna.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /pengguna:
+    get:
+      tags:
+        - Users
+      summary: Daftar pengguna (khusus ADMIN)
+      operationId: listUsers
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar pengguna dengan DTO minimal.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserSummary'
+        '401':
+          description: Tidak terautentikasi.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Peran pengguna bukan ADMIN.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
   schemas:
     Uuid:
       type: string
@@ -638,3 +834,74 @@ components:
                 type: string
               message:
                 type: string
+    CatalogItemPublic:
+      type: object
+      required:
+        - id
+        - judul
+        - deskripsi
+        - aktif
+        - kategori
+        - dibuatOleh
+      properties:
+        id:
+          type: string
+          example: cmxoh396x00002gv3dcy7a2c0
+        judul:
+          type: string
+        deskripsi:
+          type: string
+        aktif:
+          type: boolean
+        kategori:
+          type: string
+        dibuatOleh:
+          type: string
+        pemilikId:
+          type:
+            - string
+            - 'null'
+    PatchCatalogItemRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        judul:
+          type: string
+          minLength: 3
+          maxLength: 100
+        deskripsi:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        kategori:
+          type: string
+          minLength: 1
+          maxLength: 50
+        catatan:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+        aktif:
+          type: boolean
+    UserSummary:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - PENGGUNA
+            - ADMIN
