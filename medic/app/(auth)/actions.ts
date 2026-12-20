@@ -4,6 +4,7 @@ import { isAPIError } from 'better-auth/api';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { catatKejadian } from '../../lib/audit';
 import { auth } from '../../lib/auth';
 
 export type StateAuth = {
@@ -53,22 +54,52 @@ export async function daftar(_prevState: StateAuth, formData: FormData): Promise
 }
 
 export async function masuk(_prevState: StateAuth, formData: FormData): Promise<StateAuth> {
+  const hdrs = await headers();
+  const sourceIp =
+    hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    hdrs.get('x-real-ip') ??
+    '127.0.0.1';
+
   const parsed = SkemaMasuk.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),
   });
 
   if (!parsed.success) {
+    catatKejadian('auth.login.failed', {
+      severity: 'LOW',
+      sourceIp,
+      route: '/masuk',
+      outcome: 'denied',
+      reason: 'invalid_format',
+      targetEmail: String(formData.get('email') ?? 'unknown'),
+    });
     return { error: 'Email atau kata sandi salah.' };
   }
 
   try {
     await auth.api.signInEmail({
       body: parsed.data,
-      headers: await headers(),
+      headers: hdrs,
+    });
+    catatKejadian('auth.login.success', {
+      severity: 'INFO',
+      sourceIp,
+      userId: parsed.data.email,
+      route: '/masuk',
+      outcome: 'allowed',
+      targetEmail: parsed.data.email,
     });
   } catch (err) {
     if (isAPIError(err)) {
+      catatKejadian('auth.login.failed', {
+        severity: 'MEDIUM',
+        sourceIp,
+        route: '/masuk',
+        outcome: 'denied',
+        reason: 'invalid_credentials',
+        targetEmail: parsed.data.email,
+      });
       return { error: 'Email atau kata sandi salah.' };
     }
     throw err;

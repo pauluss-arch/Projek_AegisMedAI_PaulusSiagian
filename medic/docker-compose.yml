@@ -1,24 +1,46 @@
 # =============================================================================
-# AegisMed AI — Docker Compose (Hardened, sec-0.2)
+# AegisMed AI — Docker Compose (Hardened, sec-0.3)
 #
 # Pemetaan Risiko (Tugas 1):
-#   R01: Kebocoran PHI        — DB tidak dipublikasikan ke host/publik
-#   R03: Account Takeover     — Variabel sensitif via .env, bukan hardcode
-#   R04: DoS                  — Resource limits mem + cpu diterapkan
+#   R01: Kebocoran PHI          — DB & App tidak dipublikasikan ke host/publik
+#   R03: Account Takeover       — Variabel sensitif via .env, bukan hardcode
+#   R04: DoS                    — Resource limits mem + cpu & Nginx rate limiting
+#   T02: Tampering / MitM       — TLS 1.2/1.3 only di Nginx Reverse Proxy
 #   T06: Elevation of Privilege — no-new-privileges, capabilities dibatasi
 #
-# Kontrol Container (sec-0.2):
-#   ✅ app port 3000 → terikat ke 127.0.0.1 saja (tidak ke 0.0.0.0)
-#   ✅ db port 5432 → TIDAK dipublikasikan ke host (internal network only)
-#   ✅ cap_drop: ALL pada service app
-#   ✅ cap_add: NET_BIND_SERVICE saja (minimum necessary)
-#   ✅ security_opt: no-new-privileges:true
-#   ✅ read_only: true pada filesystem root container app
-#   ✅ tmpfs: /tmp untuk proses yang membutuhkan write sementara
-#   ✅ User non-root (1001:1001)
+# Kontrol Jaringan & Container (sec-0.3):
+#   ✅ nginx port 80 & 443 → satu-satunya layanan yang terekspos ke host
+#   ✅ app port 3000 → TIDAK dipublikasikan ke host (expose internal saja)
+#   ✅ db port 5432  → TIDAK dipublikasikan ke host (internal: true network)
+#   ✅ cap_drop: ALL, security_opt: no-new-privileges:true, read_only: true
 # =============================================================================
 
 services:
+
+  # ── Service: Reverse Proxy Nginx (TLS 1.2/1.3 Termination) ──────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: aegismed-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./security/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./security/nginx/certs:/etc/nginx/certs:ro
+      - aegismed-logs:/var/log/nginx
+    networks:
+      - aegismed-edge
+    depends_on:
+      app:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
 
   # ── Service: Aplikasi Next.js (AegisMed AI) ────────────────────────────────
   app:
@@ -33,11 +55,10 @@ services:
     # ── Hardening: Jalankan sebagai non-root user 1001:1001 ──────────────────
     user: "1001:1001"
 
-    # ── Port: Terikat HANYA ke loopback host (127.0.0.1) ─────────────────────
-    # R01, T06: Port 3000 tidak boleh diekspos ke 0.0.0.0 (semua interface)
-    # Akses publik hanya melalui reverse proxy (nginx/caddy) di depannya
-    ports:
-      - "127.0.0.1:3000:3000"
+    # ── Port: Hanya expose ke network internal edge (TIDAK dipublikasikan) ───
+    # R01, T06: Port 3000 tidak terekspos ke host; akses hanya via nginx (443)
+    expose:
+      - "3000"
 
     # ── Variabel Lingkungan (dari .env, bukan hardcode) ───────────────────────
     env_file:
@@ -45,13 +66,17 @@ services:
     environment:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
+      SECURITY_LOG_PATH: /app/logs/security-events.jsonl
+      SECURITY_ALERT_LOG_PATH: /app/logs/security-alerts.jsonl
 
-    # ── Filesystem: Read-only root, tmpfs untuk cache ─────────────────────────
+    # ── Filesystem: Read-only root, tmpfs untuk cache, volume untuk logs ──────
     # T06: Mencegah penulisan ke filesystem root container
     read_only: true
     tmpfs:
       - /tmp:uid=1001,gid=1001,size=64m,mode=1700
       - /app/.next/cache:uid=1001,gid=1001,size=128m
+    volumes:
+      - aegismed-logs:/app/logs
 
     # ── Linux Capabilities: Drop ALL, tambah minimum saja ────────────────────
     # T06: Mencegah container memperoleh hak istimewa OS tambahan
@@ -82,8 +107,9 @@ services:
       retries: 3
       start_period: 40s
 
-    # ── Jaringan: Hanya network internal ─────────────────────────────────────
+    # ── Jaringan: Edge (ke Nginx) + Internal (ke DB) ─────────────────────────
     networks:
+      - aegismed-edge
       - aegismed-internal
 
     # ── Dependensi ────────────────────────────────────────────────────────────
@@ -146,19 +172,26 @@ services:
       retries: 5
       start_period: 30s
 
-    # ── Jaringan: Hanya network internal ─────────────────────────────────────
+    # ── Jaringan: Edge (ke Nginx) + Internal (ke DB) ─────────────────────────
     networks:
+      - aegismed-edge
       - aegismed-internal
 
-# ── Networks: Isolated bridge network ────────────────────────────────────────
+# ── Networks: Segmentasi Edge vs Internal DB ────────────────────────────────
 networks:
+  aegismed-edge:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: aegismed_edge0
   aegismed-internal:
     driver: bridge
-    internal: false
+    internal: true
     driver_opts:
       com.docker.network.bridge.name: aegismed_br0
 
 # ── Volumes: Named volumes ────────────────────────────────────────────────────
 volumes:
   aegismed-pgdata:
+    driver: local
+  aegismed-logs:
     driver: local
